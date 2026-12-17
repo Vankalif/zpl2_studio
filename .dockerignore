@@ -1,0 +1,10 @@
+**
+!Dockerfile
+!index.html
+!style.css
+!app.js
+!engine.js
+!vendor/
+!vendor/editor.bundle.js
+!vendor/bwip-js-min.js
+!vendor/THIRD-PARTY-LICENSES.txt

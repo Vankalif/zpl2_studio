@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>ZPL Studio — редактор этикеток</title>
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+      const storageKey = "zpl-studio-theme";
+      let preference;
+      try {
+        preference = localStorage.getItem(storageKey);
+      } catch {
+        // Theme switching still works in this tab when storage is unavailable.
+      }
+      if (preference !== "light" && preference !== "dark") preference = null;
+
+      function applyTheme() {
+        const theme = preference ?? (scheme.matches ? "dark" : "light");
+        root.dataset.theme = theme;
+        const button = document.getElementById("theme-toggle");
+        if (button) {
+          const dark = theme === "dark";
+          button.setAttribute("aria-pressed", String(dark));
+          button.title = dark ? "Включить светлую тему" : "Включить тёмную тему";
+          button.firstElementChild.textContent = dark ? "☀︎" : "☾";
+        }
+      }
+
+      applyTheme();
+      document.addEventListener("DOMContentLoaded", () => {
+        const button = document.getElementById("theme-toggle");
+        button.addEventListener("click", () => {
+          preference = root.dataset.theme === "dark" ? "light" : "dark";
+          applyTheme();
+          try {
+            localStorage.setItem(storageKey, preference);
+          } catch {
+            // The selected theme remains active for the current page.
+          }
+        });
+        scheme.addEventListener("change", applyTheme);
+        applyTheme();
+      }, {once: true});
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-inner">
+      <h1 class="brand"><span class="brand-mark" aria-hidden="true"><span class="barcode-mark"></span></span>ZPL Studio</h1>
+      <div class="product-name" lang="en">ZPL II Editor &amp; Visualizer</div>
+      <div class="top-actions">
+        <a class="guide" href="https://www.zebra.com/content/dam/support-dam/en/documentation/unrestricted/guide/software/zpl-zbi2-pg-en.pdf" target="_blank" rel="noopener noreferrer" lang="en">Full ZPL II Guide</a>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Тёмная тема" aria-pressed="false" title="Включить тёмную тему">
+          <span aria-hidden="true">☾</span>
+        </button>
+      </div>
+    </div>
+  </header>
+  <main class="workspace">
+    <div class="board">
+      <section class="panel" aria-labelledby="editor-title">
+        <div class="panel-head">
+          <h2 class="title-lockup" id="editor-title"><span class="title-icon code-icon" aria-hidden="true">&lt;/&gt;</span>Редактор ZPL II</h2>
+          <div class="controls">
+            <button class="btn" type="button" id="matrix-sample">Data Matrix</button>
+            <button class="btn btn-accent" type="button" id="restore-sample">Пример этикетки</button>
+          </div>
+        </div>
+        <div class="editor-toolbar">
+          <span class="file-label" id="source-name">example.zpl</span>
+          <div class="controls">
+            <button class="btn btn-plain" type="button" id="open-source">Открыть</button>
+            <button class="btn btn-plain" type="button" id="copy-source">Копировать</button>
+            <button class="btn btn-plain" type="button" id="clear-source">Очистить</button>
+          </div>
+          <input type="file" id="source-file" accept=".zpl,.txt,text/plain" hidden>
+        </div>
+        <div class="editor-shell" id="editor"></div>
+        <div class="control-tools" role="group" aria-label="Вставка управляющих символов">
+          <span>Вставить</span>
+          <button type="button" class="btn" id="insert-gs" title="Разделитель групп (ASCII 29)">GS</button>
+          <button type="button" class="btn" id="insert-fnc1" title="Функциональный символ Data Matrix">FNC1</button>
+        </div>
+        <div class="panel-foot">
+          <span class="mono" id="cursor-position">Строка 1, стлб 1</span>
+          <span class="push" id="editor-info" role="status">UTF‑8</span>
+        </div>
+      </section>
+
+      <section class="panel preview-panel" aria-labelledby="preview-title">
+        <div class="panel-head">
+          <h2 class="title-lockup" id="preview-title"><span class="title-icon" aria-hidden="true"><span class="frame-icon"></span></span>Предпросмотр</h2>
+          <div class="controls">
+            <div class="page-controls" id="page-controls" role="group" aria-label="Выбор формата" hidden>
+              <button class="btn" type="button" id="previous-label" aria-label="Предыдущая этикетка">‹</button>
+              <span class="mono" id="page-number"></span>
+              <button class="btn" type="button" id="next-label" aria-label="Следующая этикетка">›</button>
+            </div>
+            <details class="preview-settings" id="preview-settings">
+              <summary class="btn settings-toggle" aria-label="Настройки предпросмотра" aria-controls="preview-menu" title="Настройки предпросмотра">
+                <span aria-hidden="true">⚙︎</span>
+              </summary>
+              <section class="preview-menu" id="preview-menu" aria-labelledby="background-title">
+                <h3 id="background-title">Настройки подложки</h3>
+                <div class="background-body">
+                  <div class="background-row">
+                    <label class="field">Подложка
+                      <select id="background-type">
+                        <option value="white">Белая</option>
+                        <option value="color">Цвет</option>
+                        <option value="image">Изображение</option>
+                        <option value="transparent">Прозрачная</option>
+                      </select>
+                    </label>
+                    <label class="field" id="color-option" hidden>Цвет <input id="background-color" type="color" value="#dccfff"></label>
+                    <button class="btn btn-plain push" type="button" id="reset-background">Сбросить</button>
+                  </div>
+                  <div class="image-options" id="image-options" hidden>
+                    <div class="background-row">
+                      <button class="btn btn-accent" type="button" id="choose-image">Загрузить изображение</button>
+                      <button class="btn btn-plain" type="button" id="remove-image" disabled>Удалить</button>
+                      <input type="file" id="image-file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden>
+                    </div>
+                    <p class="image-name" id="image-name">PNG, JPEG или WebP · до 12 МБ</p>
+                    <div class="background-row">
+                      <label class="field">Режим
+                        <select id="image-fit">
+                          <option value="contain">Вписать</option>
+                          <option value="cover">Заполнить</option>
+                          <option value="original">Исходный размер</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div class="background-row">
+                      <label class="field slider" for="image-opacity">Прозрачность <output id="opacity-value" for="image-opacity">100%</output>
+                        <input id="image-opacity" type="range" min="0" max="100" value="100">
+                      </label>
+                      <label class="field slider" for="image-scale">Масштаб подложки <output id="scale-value" for="image-scale">100%</output>
+                        <input id="image-scale" type="range" min="10" max="300" value="100">
+                      </label>
+                    </div>
+                    <div class="background-row">
+                      <label class="field">X, точки <input id="image-x" type="number" step="1" min="-9999" max="9999" value="0"></label>
+                      <label class="field">Y, точки <input id="image-y" type="number" step="1" min="-9999" max="9999" value="0"></label>
+                    </div>
+                    <p class="image-tip">X и Y отсчитываются от центра. В исходном размере 1 пиксель равен 1 точке.</p>
+                    <p class="image-status" id="image-status" role="status" hidden></p>
+                  </div>
+                </div>
+              </section>
+            </details>
+          </div>
+        </div>
+        <div class="preview-meta">
+          <span id="page-dimensions" title="Физический размер и размер полотна в точках"></span>
+          <div class="zoom" role="group" aria-label="Масштаб предпросмотра">
+            <button type="button" id="zoom-out" aria-label="Уменьшить вид">−</button>
+            <button type="button" id="zoom-reset" class="zoom-value" aria-label="Вернуть масштаб просмотра 100%">100%</button>
+            <button type="button" id="zoom-in" aria-label="Увеличить вид">+</button>
+          </div>
+        </div>
+        <div class="stage" id="stage" tabindex="0" role="region" aria-label="Область просмотра этикетки">
+          <div class="stage-space">
+            <div class="media-strip" id="media-strip" data-type="continuous">
+              <div class="label" id="label">
+                <img class="label-image" id="label-image" alt="" hidden>
+                <canvas class="label-ink" id="label-ink" role="img" aria-label="Визуализация текущей этикетки"></canvas>
+                <p class="preview-empty" id="preview-empty" hidden>Введите формат ^XA … ^XZ</p>
+              </div>
+              <div class="media-gap" id="media-gap" aria-hidden="true" hidden></div>
+              <div class="media-next" id="media-next" aria-hidden="true" hidden></div>
+              <span class="media-mark" id="media-mark" aria-hidden="true" hidden></span>
+            </div>
+          </div>
+        </div>
+        <p class="preview-note" id="preview-note"></p>
+        <section class="paper-settings" aria-label="Настройки носителя">
+          <div class="background-row media-toolbar">
+            <label class="field">Носитель
+              <select id="media-type">
+                <option value="continuous">Непрерывная лента</option>
+                <option value="gap">Лента с этикетками и зазором</option>
+                <option value="mark">Лента с чёрной меткой</option>
+              </select>
+            </label>
+            <label class="field media-dpi" for="dpi">DPI
+              <input id="dpi" type="number" list="dpi-presets" step="1" min="72" max="1200" value="300" aria-label="Разрешение в DPI">
+            </label>
+            <datalist id="dpi-presets"><option value="152"><option value="203"><option value="300"><option value="600"></datalist>
+          </div>
+          <h3 class="media-sizes-title">Размеры носителя</h3>
+          <div class="media-fields">
+            <label class="field">Формат
+              <select id="paper-preset">
+                <option value="">Пользовательский</option>
+                <option value="58x30">58 × 30 мм</option>
+                <option value="58x40">58 × 40 мм</option>
+                <option value="58x60">58 × 60 мм</option>
+                <option value="100x60" selected>100 × 60 мм</option>
+                <option value="100x150">100 × 150 мм</option>
+              </select>
+            </label>
+            <label class="field"><span id="paper-width-label">Ширина ленты, мм</span> <input id="paper-width" type="number" value="100" min="10" max="1000" step="any"></label>
+            <label class="field"><span id="paper-height-label">Длина по умолчанию, мм</span> <input id="paper-height" type="number" value="60" min="10" max="1000" step="any"></label>
+            <label class="field" id="paper-gap-row" hidden>Между этикетками, мм <input id="paper-gap" type="number" value="3" min="0" max="100" step="any"></label>
+            <label class="field" id="paper-left-gap-row" hidden>Зазор слева, мм <input id="paper-left-gap" type="number" value="0" min="0" max="100" step="any"></label>
+            <label class="field" id="paper-right-gap-row" hidden>Зазор справа, мм <input id="paper-right-gap" type="number" value="0" min="0" max="100" step="any"></label>
+            <label class="field" id="paper-mark-row" hidden>Высота метки, мм <input id="paper-mark" type="number" value="3" min="0.1" max="60" step="any"></label>
+          </div>
+        </section>
+      </section>
+
+      <aside class="panel reference" aria-labelledby="reference-title">
+        <div class="panel-head">
+          <h2 class="title-lockup" id="reference-title"><span class="title-icon" aria-hidden="true"><span class="list-icon"></span></span>Справка</h2>
+        </div>
+        <div class="reference-search">
+          <span class="search-icon" aria-hidden="true"></span>
+          <input type="search" aria-label="Поиск команды по имени или назначению" id="reference-query" placeholder="Команда или назначение">
+        </div>
+        <div class="reference-list" id="reference-list" role="region" aria-label="Команды ZPL II" tabindex="0"></div>
+        <div class="panel-foot"><span id="reference-count" role="status"></span></div>
+      </aside>
+    </div>
+
+    <section class="panel explanation" aria-labelledby="explanation-title">
+      <div class="panel-head">
+        <h2 class="title-lockup" id="explanation-title"><span class="title-icon explainer-icon" aria-hidden="true">i</span>Объяснение команд</h2>
+        <span class="context-message">Команда под курсором</span>
+      </div>
+      <div class="explanation-body">
+        <div class="explanation-cell">
+          <h3><span id="command-id" class="ref-code"></span><span id="command-name"></span></h3>
+          <p id="command-description"></p>
+        </div>
+        <div class="explanation-cell">
+          <h3>Синтаксис и пример</h3>
+          <code class="mono" id="command-syntax"></code>
+          <code class="mono" id="command-example"></code>
+        </div>
+        <div class="explanation-cell">
+          <h3>В вашем коде</h3>
+          <p id="command-context"></p>
+        </div>
+      </div>
+    </section>
+    <details class="panel diagnostics" id="diagnostics" hidden open>
+      <summary><span class="chevron" aria-hidden="true"></span>Диагностика ZPL II <span id="diagnostics-count"></span></summary>
+      <ul class="diagnostic-list" id="diagnostic-list"></ul>
+    </details>
+    <footer class="statusbar" aria-label="Состояние">
+      <span id="format-status" role="status"></span>
+      <span id="preview-status">Предпросмотр 100%</span>
+    </footer>
+  </main>
+  <script src="vendor/editor.bundle.js"></script>
+  <script src="vendor/bwip-js-min.js"></script>
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+
+</body>
+</html>

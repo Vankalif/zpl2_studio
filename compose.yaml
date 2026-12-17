@@ -1,0 +1,8 @@
+name: zpl_studio
+
+services:
+  zpl-studio:
+    build: .
+    ports:
+      - "4011:80"
+    restart: unless-stopped

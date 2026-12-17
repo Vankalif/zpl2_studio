@@ -1,0 +1,11 @@
+stages:
+  - deploy
+
+deploy_zpl_studio:
+  stage: deploy
+  when: manual
+  tags:
+    - test-nav
+  script:
+    - sudo docker compose -p zpl_studio -f compose.yaml up -d --build zpl-studio
+    - sudo docker image prune -f
